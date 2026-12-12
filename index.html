@@ -238,7 +238,7 @@ function migrate(r){
  return ch;
 }
 const norm=r=>({id:r.id,pass:r.pass||'',date:r.date||'',country:r.country||'',role:r.role||'',mofa:r.mofa||'',kind:r.kind||'',from:r.from||'',to:r.to||'',hwIn:r.hwIn||'',hwOut:r.hwOut||'',regulation:r.regulation||'',spot:r.spot||'',visit:r.visit||'',notes:r.notes||'',depart:r.depart||'',arrive:r.arrive||'',color:r.color||'',sample:!!r.sample,
- routes:(r.routes||[]).map(x=>({name:x.name||'',type:'general',snap:!!x.snap,pts:x.pts.map(p=>[+p[0],+p[1]]),via:x.via?x.via.map(p=>[+p[0],+p[1]]):null,legIdx:x.legIdx||null,legSnap:Array.isArray(x.legSnap)?x.legSnap.map(Boolean):null,noHw:Array.isArray(x.noHw)?x.noHw.map(Boolean):null,text:x.text||''})),
+ routes:(r.routes||[]).map(x=>({name:x.name||'',type:'general',snap:!!x.snap,pts:x.pts.map(p=>[+p[0],+p[1]]),via:x.via?x.via.map(p=>[+p[0],+p[1]]):null,legIdx:x.legIdx||null,legSnap:Array.isArray(x.legSnap)?x.legSnap.map(Boolean):null,noHw:Array.isArray(x.noHw)?x.noHw.map(Boolean):null,xpts:Array.isArray(x.xpts)?x.xpts:null,text:x.text||''})),
  points:(r.points||[]).map(p=>({lat:+p.lat,lng:+p.lng,time:p.time||'',label:p.label||'',photoId:p.photoId||''})),
  photos:(r.photos||[]).map(p=>({id:p.id,time:p.time||'',name:p.name||''}))});
 const canon=r=>JSON.stringify(norm(r));
@@ -449,7 +449,8 @@ function renderMap(){
    const ln=L.polyline(rt.pts,{color:c,weight:dim?3:(hw?8:5),opacity:op}).addTo(lay);
    if(hw&&!dim)L.polyline(rt.pts,{color:'#fff',weight:1.5,dashArray:'6 8',opacity:.9,interactive:false}).addTo(lay);
    const tip=`<b>${esc(r.pass||'')} ${esc(r.country||'')} ${esc(r.role||'')}</b><br>${esc(r.kind||'')} ${esc(rt.name||'')}<br>${esc(r.date||'')} ／ ${esc(r.from||'?')} → ${esc(r.to||'?')}${r.hwIn||r.hwOut?`（高速 ${esc(r.hwIn||'?')}→${esc(r.hwOut||'?')}）`:''} ／ ${km(dist(rt.pts))}`;
-   [bg,ln].forEach(l=>{l.bindTooltip(tip,{sticky:true});l.on('click',()=>select(r.id))});
+   const xn=ll=>{const X=rt.xpts;if(!X||!X.length)return '';let b=null,bd=150;for(const x of X){const d=map.distance(ll,[x.a,x.o]);if(d<bd){bd=d;b=x}}return b?b.n:''};
+   [bg,ln].forEach(l=>{l.bindTooltip(tip,{sticky:true});l.on('mousemove',e=>{const n=xn(e.latlng);l.setTooltipContent(n?`<b>📍 ${esc(n)}</b><br>`+tip:tip)});l.on('click',e=>{const n=xn(e.latlng);select(r.id);if(n)toast('交差点：'+n,2500)})});
    if(!dim){arrowsFor(rt.pts,c).forEach(m=>m.addTo(lay));
     L.circleMarker(rt.pts[0],{radius:6,color:'#fff',weight:2,fillColor:'#16a34a',fillOpacity:1}).bindTooltip('出発: '+esc(r.from||rt.name||'')).addTo(lay);
     L.circleMarker(rt.pts[rt.pts.length-1],{radius:6,color:'#fff',weight:2,fillColor:'#dc2626',fillOpacity:1}).bindTooltip('到着: '+esc(r.to||rt.name||'')).addTo(lay);}
@@ -568,12 +569,12 @@ editor.addEventListener('click',e=>{
  else if(b.id==='markAdd')startMark();
  else if(b.dataset.l2t){const i=+b.dataset.l2t,x=r.routes[i];x.text=normRouteText(x.text||'');let src=x;if(draw&&draw.ri===i){if(draw.legs.some(l=>l&&l.busy)){toast('道路の計算中です。少し待ってから押してください');return}if(draw.via.length<2){toast('線を2点以上描いてください');return}src=drawSrc(x)}
    const st=m=>{const e=$('#rts'+i);if(e)e.textContent=m};b.disabled=true;
-   routeToText(r,src,st).then(t=>{x.text=mergeRouteText(t,x.text);save();renderEditor();if(draw&&draw.ri===i){const ta=$(`[data-rtext="${i}"]`);if(ta)ta.value=x.text}toast('文字のルートを作りました。違う所は書き直せます',4000)}).catch(e=>{st(typeof e==='string'?e:'変換できませんでした（'+(e&&e.message||e)+'）');b.disabled=false})}
+   routeToText(r,src,st).then(t=>{x.text=mergeRouteText(t,x.text);x.xpts=LAST_XPTS;save();renderEditor();if(draw&&draw.ri===i){const ta=$(`[data-rtext="${i}"]`);if(ta)ta.value=x.text}toast('文字のルートを作りました。違う所は書き直せます',4000)}).catch(e=>{st(typeof e==='string'?e:'変換できませんでした（'+(e&&e.message||e)+'）');b.disabled=false})}
  else if(b.dataset.t2l){const i=+b.dataset.t2l,x=r.routes[i];const st=m=>{const e=$('#rts'+i);if(e)e.textContent=m};b.disabled=true;
   x.text=normRouteText(x.text||'');{const ta=$(`[data-rtext="${i}"]`);if(ta)ta.value=x.text}save();
   textToVia(x.text||'',st).then(res=>{b.disabled=false;st('');if(res.via.length<2){toast('地図上の場所が2か所以上見つかりませんでした。'+(res.missing.length?'見つからない名前：'+res.missing.join('、'):''),6000);return}
    startDraw(i,false,{via:res.via,modes:res.modes,noHw:res.noHw});
-   waitLegs().then(ok=>{if(!ok||!draw||draw.ri!==i)return;const st2=m=>{const e=$('#rts'+i);if(e)e.textContent=m};routeToText(r,drawSrc(x),st2).then(t=>{x.text=mergeRouteText(t,x.text);save();const ta=$(`[data-rtext="${i}"]`);if(ta)ta.value=x.text;st2('線が通る交差点名・登録地点を文字に補いました')}).catch(e=>st2('交差点名の補足ができませんでした：'+(typeof e==='string'?e:(e&&e.message||e))))});
+   waitLegs().then(ok=>{if(!ok||!draw||draw.ri!==i)return;const st2=m=>{const e=$('#rts'+i);if(e)e.textContent=m};routeToText(r,drawSrc(x),st2).then(t=>{x.text=mergeRouteText(t,x.text);x.xpts=LAST_XPTS;drawRender();save();const ta=$(`[data-rtext="${i}"]`);if(ta)ta.value=x.text;st2('線が通る交差点名・登録地点を文字に補いました')}).catch(e=>st2('交差点名の補足ができませんでした：'+(typeof e==='string'?e:(e&&e.message||e))))});
    const msg=[];if(res.missing.length)msg.push('見つからなかった名前：'+res.missing.join('、')+'（地図をクリックして点を足すか、地点登録してください）');if(res.guess.length)msg.push('同じ名前が複数あり近い方を選んだ所：'+res.guess.join('、'));
    toast(msg.length?msg.join(' ／ '):'線を引きました。確認して「完了」を押してください',msg.length?9000:4000)}).catch(e=>{b.disabled=false;st(typeof e==='string'?e:'変換できませんでした（'+(e&&e.message||e)+'）')})}
  else if(b.dataset.rev){const x=r.routes[+b.dataset.rev];x.pts.reverse();if(x.via)x.via.reverse();if(x.legSnap)x.legSnap.reverse();x.legIdx=null;if(x.snap)toast('向きを反転しました。一方通行がある場合は「編集」で道路を再計算してください',4000);save();render()}
@@ -620,6 +621,14 @@ async function osrmLeg(a,b,pre,nx,noHw){
 async function fetchLeg(a,b,pre,nx,noHw){const k=(pre?pre.join(',')+'>':'')+lk(a,b)+(nx?'>'+nx.join(','):'')+(noHw?'#nohw':'');if(legCache.has(k))return legCache.get(k);const o=await osrmLeg(a,b,pre,nx,noHw);if(!o)return null;legCache.set(k,o.pts);return o.pts}
 // 経由点の前後で「行って戻る」「ブロックを一周する」部分を切り取る（上下線・反対車線に吸着した時の回り込み対策）
 const mDist=(p,q)=>{const y=(p[0]-q[0])*111320,x=(p[1]-q[1])*111320*Math.cos(p[0]*Math.PI/180);return Math.hypot(x,y)};
+// 1区間の中の「行って戻る」「ブロックを回り込む」部分を切り取る（右折禁止などで経路計算が回り込んだ時）
+function trimLoops(P){
+ if(P.length<4)return P;const out=[];let i=0;
+ while(i<P.length){out.push(P[i]);let L=0,best=-1;
+  for(let j=i+1;j<P.length&&L<1500;j++){L+=mDist(P[j-1],P[j]);if(j<i+2)continue;const d=mDist(P[i],P[j]);if(d<35&&L>d*3+60)best=j}
+  i=best>0?best:i+1}
+ return out;
+}
 function trimJoint(A,B){
  if(A.length<3&&B.length<3)return [A,B];
  const ta=[0],tb=[0];for(let i=A.length-2;i>=0&&ta[ta.length-1]<1500;i--)ta.push(ta[ta.length-1]+mDist(A[i],A[i+1]));
@@ -644,7 +653,7 @@ function legsFill(){
   queue(()=>fetchLeg(a,b,pre,nx,nh).then(p=>{if(!draw)return;if(!p)toast('道路の経路を計算できませんでした（通信を確認）。この区間は直線になります',4000);draw.legs.forEach(l=>{if(l&&l.k===k&&l.busy){l.pts=p||[a,b];l.busy=false;l.fail=!p}});drawRender()}));
  }
 }
-function buildPts(legs0){const legs=legs0.map(l=>({...l,pts:l.pts.slice()}));for(let i=0;i+1<legs.length;i++){if(legs[i].snap===false||legs[i+1].snap===false||legs[i].kind==='straight')continue;const [A,B]=trimJoint(legs[i].pts,legs[i+1].pts);legs[i].pts=A;legs[i+1].pts=B}
+function buildPts(legs0){const legs=legs0.map(l=>({...l,pts:l.snap===false?l.pts.slice():trimLoops(l.pts)}));for(let i=0;i+1<legs.length;i++){if(legs[i].snap===false||legs[i+1].snap===false||legs[i].kind==='straight')continue;const [A,B]=trimJoint(legs[i].pts,legs[i+1].pts);legs[i].pts=A;legs[i+1].pts=B}
  const pts=[],idx=[];legs.forEach(l=>{idx.push(pts.length?pts.length-1:0);pts.push(...(pts.length?l.pts.slice(1):l.pts))});return {pts,idx}}
 const legsOrStraight=()=>draw.legs.map((l,i)=>l&&l.pts?l:{pts:[draw.via[i],draw.via[i+1]]});
 
@@ -685,6 +694,18 @@ function chain(segs){
 // 交差点の点が線の曲がり角から少しずれていても測れるよう、前後20〜80mの向きで比べる
 function turnAt(C,s){const a=C.at(s-80),a2=C.at(s-20),c2=C.at(s+20),c=C.at(s+80);if(map.distance(a,a2)<15||map.distance(c2,c)<15)return '';let d=((bearing(c2,c)-bearing(a,a2))+540)%360-180;if(Math.abs(d)>150)return 'Uターン';if(d>40)return '右折';if(d<-40)return '左折';return ''}
 const hwName=st=>{const n=(st.name||'').trim(),r=(st.ref||'').trim();return n&&r&&!n.includes(r)?`${n}(${r})`:(n||r)};
+// 描いた線（ループを切り取った後の線）を基準にし、各部分がどの道路（経路計算のstep）かを近さで対応づける
+function onLine(raw,steps){
+ const pd=(p,a,b)=>{const k=Math.cos(p[0]*Math.PI/180)*111320,ax=(a[1]-p[1])*k,ay=(a[0]-p[0])*111320,bx=(b[1]-p[1])*k,by=(b[0]-p[0])*111320,dx=bx-ax,dy=by-ay,l=dx*dx+dy*dy;let t=l?-(ax*dx+ay*dy)/l:0;t=Math.max(0,Math.min(1,t));return Math.hypot(ax+t*dx,ay+t*dy)};
+ const segs=[];let cur=null;
+ for(let i=0;i+1<raw.length;i++){const m=[(raw[i][0]+raw[i+1][0])/2,(raw[i][1]+raw[i+1][1])/2];let b=null,bd=25;
+  for(const st of steps)for(let k=0;k+1<st.pts.length;k++){const d=pd(m,st.pts[k],st.pts[k+1]);if(d<bd){bd=d;b=st}}
+  const hw=b?b.hw:null,step=b?b.step:null;
+  if(cur&&cur.step===step&&cur.hw===hw)cur.pts.push(raw[i+1]);else{cur={pts:[raw[i],raw[i+1]],hw,kind:'road',step};segs.push(cur)}}
+ return segs.length?segs:steps;
+}
+function turnAngle(C,s){const a=C.at(s-80),a2=C.at(s-20),c2=C.at(s+20),c=C.at(s+80);if(map.distance(a,a2)<15||map.distance(c2,c)<15)return 0;return ((bearing(c2,c)-bearing(a,a2))+540)%360-180}
+let LAST_XPTS=null;
 async function routeToText(r,rt,status){
  if(!rt.pts||rt.pts.length<2)throw '線がありません（地図に線を描くか、「文字→線」の後に「完了」を押してください）';
  const marks=(H.marks||[]).filter(m=>m&&m.name);
@@ -695,7 +716,7 @@ async function routeToText(r,rt,status){
   const jobs=[];for(let i=0;i<nL;i++){const a=rt.via[i],b=rt.via[i+1];const sn=rt.snap&&(rt.legSnap?rt.legSnap[i]:true);
    const s0=rt.legIdx?rt.legIdx[i]:null,s1=rt.legIdx?(rt.legIdx[i+1]??rt.pts.length-1):null;const raw=rt.legIdx?rt.pts.slice(s0,s1+1):[a,b];
    const pre=i>0&&rt.snap&&(rt.legSnap?rt.legSnap[i-1]:true)?rt.via[i-1]:null,nx=i+2<rt.via.length&&rt.snap&&(rt.legSnap?rt.legSnap[i+1]:true)?rt.via[i+2]:null,nh=!!(rt.noHw&&rt.noHw[i]);
-   jobs.push(sn?qp(()=>fetchSteps(a,b,pre,nx,nh)).then(st=>{if(!st)return [{pts:raw,hw:null,kind:'raw'}];const out=[];st.forEach(x=>{const g=(x.geometry&&x.geometry.coordinates||[]).map(([lo,la])=>[la,lo]);if(g.length<2)return;const cl=(x.intersections&&x.intersections[0]&&x.intersections[0].classes)||[];out.push({pts:g,hw:cl.includes('motorway')||cl.includes('toll'),kind:'road',step:x})});return out.length?out:[{pts:raw,hw:null,kind:'raw'}]}):Promise.resolve([{pts:[a,b],hw:null,kind:'straight'}]))}
+   jobs.push(sn?qp(()=>fetchSteps(a,b,pre,nx,nh)).then(st=>{if(!st)return [{pts:raw,hw:null,kind:'raw'}];const out=[];st.forEach(x=>{const g=(x.geometry&&x.geometry.coordinates||[]).map(([lo,la])=>[la,lo]);if(g.length<2)return;const cl=(x.intersections&&x.intersections[0]&&x.intersections[0].classes)||[];out.push({pts:g,hw:cl.includes('motorway')||cl.includes('toll'),kind:'road',step:x})});return out.length?(rt.legIdx&&raw.length>=2?onLine(trimLoops(raw),out):out):[{pts:raw,hw:null,kind:'raw'}]}):Promise.resolve([{pts:[a,b],hw:null,kind:'straight'}]))}
   (await Promise.all(jobs)).forEach(x=>segs.push(...x));
  }else segs.push({pts:rt.pts,hw:null,kind:'raw'});
  const C=chain(segs);
@@ -708,7 +729,7 @@ async function routeToText(r,rt,status){
  const hwAtS=s=>{const p=C.near(C.at(s));const g=C.segAt(p.k);return g?g.hw:null};
  for(const e of els){const nm=(e.tags.name||'').trim();const jn=e.tags.highway==='motorway_junction';const nmj=nm||(jn&&e.tags.ref)||'';if(!nmj)continue;
   const q=C.near([e.lat,e.lon]);const g=C.segAt(q.k);if(!g)continue;
-  if(jn){if(/JCT|ジャンクション/.test(nmj)&&q.d<=35&&g.hw!==false)add(q.s,nmj.replace(/ジャンクション$/,'JCT'),'jct');continue}
+  if(jn){if(/JCT|ジャンクション/.test(nmj)&&q.d<=35&&g.hw===true)add(q.s,nmj.replace(/ジャンクション$/,'JCT'),'jct');continue}
   if(g.kind==='straight'){continue}
   if(g.hw===true||q.d>22)continue;
   add(q.s,nmj.replace(/交差点$/,''),'x');
@@ -738,19 +759,22 @@ async function routeToText(r,rt,status){
  ev.sort((a,b)=>a.s-b.s);
  const out=[];for(const e of ev){const last=out.slice(-4).find(o=>o.name===e.name&&Math.abs(o.s-e.s)<150);if(last){if(e.kind==='in'||e.kind==='out')last.kind=e.kind;continue}out.push({...e})}
  // 右左折は、道路の経路計算（OSRM）の曲がる指示を使う。名前のない交差点で曲がった時は近くの名前付き交差点に付けるか、道路名で書く
- const mans=[];segs.forEach(g=>{const st=g.step;if(!st||!st.maneuver||g.hw)return;const mv=st.maneuver,t=mv.type||'',md=mv.modifier||'';
+ const mans=[],seenSt=new Set();segs.forEach(g=>{const st=g.step;if(!st||!st.maneuver||g.hw||seenSt.has(st))return;seenSt.add(st);const mv=st.maneuver,t=mv.type||'',md=mv.modifier||'';
   if(/depart|arrive|merge|ramp|roundabout|rotary|exit|notification/.test(t))return;
   const w=md==='uturn'?'Uターン':/^(sharp )?right$/.test(md)?'右折':/^(sharp )?left$/.test(md)?'左折':'';if(!w||!mv.location)return;
-  const q=C.near([mv.location[1],mv.location[0]]);if(q.d>30)return;mans.push({s:q.s,turn:w,road:(st.name||'').trim()})});
+  const q=C.near([mv.location[1],mv.location[0]]);if(q.d>30)return;const d=turnAngle(C,q.s);let tw='';if(Math.abs(d)>=150)tw='Uターン';else if(Math.abs(d)>=40)tw=d>0?'右折':'左折';else if(Math.abs(d)>=20&&((d>0)===(w==='右折'))&&w!=='Uターン')tw=w;if(!tw)return;if(mans.some(o=>Math.abs(o.s-q.s)<30))return;mans.push({s:q.s,turn:tw,road:(st.name||'').trim()})});
  const xs=out.filter(e=>e.kind==='x');
  for(const m of mans){let b=null;for(const x of xs){const d=Math.abs(x.s-m.s);if(d<=45&&!x.turn&&(!b||d<b.d))b={x,d}}if(b){b.x.turn=m.turn;m.used=1}}
- for(const m of mans){if(m.used)continue;let b=null;for(const x of xs){const d=Math.abs(x.s-m.s);if(d<=120&&!x.turn&&(!b||d<b.d))b={x,d}}if(b){b.x.turn=m.turn;m.used=1}else out.push({s:m.s,kind:'turn',name:m.turn,turn:m.turn,road:m.road})}
+ for(const m of mans){if(m.used)continue;let b=null;for(const x of xs){const d=Math.abs(x.s-m.s);if(d<=70&&!x.turn&&(!b||d<b.d))b={x,d}}if(b){b.x.turn=m.turn;m.used=1}else out.push({s:m.s,kind:'turn',name:m.turn,turn:m.turn,road:m.road})}
  out.sort((a,b)=>a.s-b.s);
+ // 同じ名前が近く（250m以内）で繰り返したら1つにまとめる（大きな交差点で同名の点が複数ある時など）
+ for(let i=0;i<out.length;i++)for(let j=i+1;j<out.length&&out[j].s-out[i].s<=250;j++){if(out[j].name&&out[j].name===out[i].name&&out[j].kind!=='turn'){if(!out[i].turn&&out[j].turn)out[i].turn=out[j].turn;out.splice(j,1);j--}}
+ LAST_XPTS=out.filter(e=>e.name&&e.kind!=='turn').map(e=>{const p=C.at(e.s);return {a:r5(p[0]),o:r5(p[1]),n:e.name}});
  const roadAt=s=>{const g=C.segAt(C.near(C.at(s)).k);return g&&g.kind==='road'};
  const parts=out.map(e=>{
   if(e.kind==='turn')return `${e.turn}（${e.road?e.road+'へ':'名前のない交差点'}）`;
   if(e.kind==='x'&&e.turn)return `${e.name}（${e.turn}）`;
-  if(e.kind==='x'&&roadAt(e.s)&&mans.length)return e.name;
+  if(e.kind==='x'&&roadAt(e.s)){const d=turnAngle(C,e.s);return Math.abs(d)>=55&&Math.abs(d)<150?`${e.name}（${d>0?'右折':'左折'}）`:e.name}
   if(e.kind==='in')return e.name?`${e.name}（高速入口${e.road?'・'+e.road:''}）`:`高速入口${e.road?`（${e.road}）`:''}`;
   if(e.kind==='out')return e.name?`${e.name}（高速出口）`:'高速出口';
   if(e.kind==='jct')return e.name;
@@ -851,7 +875,8 @@ function drawRender(){
  if(v.length>1){const {pts}=buildPts(legsOrStraight());
   const hw=false;L.polyline(pts,{color:hw?'#1f2937':'#fff',weight:hw?12:9}).addTo(dl);L.polyline(pts,{color:hw?'#047857':'#1d4ed8',weight:hw?8:5}).addTo(dl)}
  legsOrStraight().forEach((l,i)=>{const st=draw.modes[i]===false;if(st)L.polyline(l.pts,{color:'#f59e0b',weight:5,dashArray:'10 7'}).addTo(dl);
-  L.polyline(l.pts,{color:'#000',opacity:0,weight:22,bubblingMouseEvents:false}).bindTooltip(st?'直線（クリックで道路沿いに）':'道路沿い（クリックで直線に）',{sticky:true}).on('click',ev=>{L.DomEvent.stop(ev);draw.modes[i]=draw.modes[i]===false;legsFill();drawRender()}).addTo(dl)});
+  const base=st?'直線（クリックで道路沿いに）':'道路沿い（クリックで直線に）',X=(cur()&&cur().routes[draw.ri]&&cur().routes[draw.ri].xpts)||[];
+  L.polyline(l.pts,{color:'#000',opacity:0,weight:22,bubblingMouseEvents:false}).bindTooltip(base,{sticky:true}).on('mousemove',function(e){let b=null,bd=150;for(const x of X){const d=map.distance(e.latlng,[x.a,x.o]);if(d<bd){bd=d;b=x}}this.setTooltipContent(b?`📍 ${esc(b.n)}<br>${base}`:base)}).on('click',ev=>{L.DomEvent.stop(ev);draw.modes[i]=draw.modes[i]===false;legsFill();drawRender()}).addTo(dl)});
  draw.legs.forEach((l,i)=>{if(l&&l.busy)L.polyline([v[i],v[i+1]],{color:'#fff',weight:3,dashArray:'6 8'}).addTo(dl);if(l&&l.fail)L.polyline([v[i],v[i+1]],{color:'#dc2626',weight:3,dashArray:'2 6'}).addTo(dl)});
  v.forEach((pt,i)=>{
   const m=L.marker(pt,{draggable:true,icon:L.divIcon({className:'',iconSize:[16,16],html:`<div class="vh" title="${i+1}"></div>`})}).addTo(dl);
@@ -1056,8 +1081,8 @@ if(cfg&&cfg.apiKey){
   let col=null,meta=null,phCol=null,unsub=[];
   const flat=a=>a?a.flat():null;
   const pairs=a=>{if(!a)return null;const o=[];for(let i=0;i+1<a.length;i+=2)o.push([a[i],a[i+1]]);return o};
-  const toDoc=r=>({...r,routes:r.routes.map(x=>({name:x.name,type:x.type,snap:x.snap,pts:flat(x.pts),via:flat(x.via),legIdx:x.legIdx,legSnap:x.legSnap||null,noHw:x.noHw||null,text:x.text||''})),updatedAt:F.serverTimestamp()});
-  const fromDoc=(id,d)=>{const {updatedAt,...r}=d;return {...r,id,routes:(r.routes||[]).map(x=>({name:x.name||'',type:x.type||'general',snap:!!x.snap,pts:pairs(x.pts)||[],via:x.via===undefined?undefined:pairs(x.via),legIdx:x.legIdx||null,legSnap:Array.isArray(x.legSnap)?x.legSnap.map(Boolean):null,noHw:Array.isArray(x.noHw)?x.noHw.map(Boolean):null,text:x.text||''})),points:r.points||[]}};
+  const toDoc=r=>({...r,routes:r.routes.map(x=>({name:x.name,type:x.type,snap:x.snap,pts:flat(x.pts),via:flat(x.via),legIdx:x.legIdx,legSnap:x.legSnap||null,noHw:x.noHw||null,xpts:x.xpts||null,text:x.text||''})),updatedAt:F.serverTimestamp()});
+  const fromDoc=(id,d)=>{const {updatedAt,...r}=d;return {...r,id,routes:(r.routes||[]).map(x=>({name:x.name||'',type:x.type||'general',snap:!!x.snap,pts:pairs(x.pts)||[],via:x.via===undefined?undefined:pairs(x.via),legIdx:x.legIdx||null,legSnap:Array.isArray(x.legSnap)?x.legSnap.map(Boolean):null,noHw:Array.isArray(x.noHw)?x.noHw.map(Boolean):null,xpts:Array.isArray(x.xpts)?x.xpts:null,text:x.text||''})),points:r.points||[]}};
   const fail=e=>{console.error(e);app.status({pending:true});const t=document.getElementById('toast');t.textContent='保存に失敗しました: '+(e.code||e.message);t.classList.add('on');setTimeout(()=>t.classList.remove('on'),4000)};
   app.setCloud({
    put:r=>{if(col)F.setDoc(F.doc(col,r.id),toDoc(r)).catch(fail)},
