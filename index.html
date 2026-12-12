@@ -749,7 +749,10 @@ async function routeToText(r,rt,status){
 /* 文字 → 線 */
 const rxEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/[ヶケがヵ]/g,'[ヶケがヵ]');
 const RSPLIT=/→|->|⇒|＞|>|、|,|，|\n|〜|～/;
-const splitRouteRaw=t=>t.split(RSPLIT).map(x=>x.trim()).filter(Boolean).map(normTurn);
+const TURNW='右折|左折|直進|Uターン|Ｕターン|斜め右|斜め左';
+// スペース（全角・半角、連続可）も区切り。ただし括弧の中と、直後が「右折」等だけの場合は区切らない
+const spSplit=x=>{x=x.replace(new RegExp('[\\s　]+('+TURNW+')(?=[\\s　]|$)','g'),'$1');const out=[];let cur='',d=0;for(const ch of x){if(/[（(]/.test(ch))d++;else if(/[）)]/.test(ch))d=Math.max(0,d-1);if(d===0&&/[\s　]/.test(ch)){if(cur)out.push(cur);cur=''}else cur+=ch}if(cur)out.push(cur);return out};
+const splitRouteRaw=t=>t.split(RSPLIT).flatMap(x=>spSplit(x.trim())).filter(Boolean).map(normTurn);
 const stripNote=x=>x.replace(/[（(][^）)]*[)）]/g,'').trim();
 // 「日比谷右折」「日比谷 左折」→「日比谷（右折）」
 const normTurn=x=>{if(/[（(]/.test(x))return x;const m=x.match(/^(.+?)\s*(右折|左折|直進|Uターン|斜め右|斜め左)$/);return m?`${m[1]}（${m[2]}）`:x};
