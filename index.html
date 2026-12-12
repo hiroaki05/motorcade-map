@@ -625,7 +625,7 @@ const mDist=(p,q)=>{const y=(p[0]-q[0])*111320,x=(p[1]-q[1])*111320*Math.cos(p[0
 function trimLoops(P){
  if(P.length<4)return P;const out=[];let i=0;
  while(i<P.length){out.push(P[i]);let L=0,best=-1;
-  for(let j=i+1;j<P.length&&L<1500;j++){L+=mDist(P[j-1],P[j]);if(j<i+2)continue;const d=mDist(P[i],P[j]);if(d<35&&L>d*3+60)best=j}
+  for(let j=i+1;j<P.length&&L<3000;j++){L+=mDist(P[j-1],P[j]);if(j<i+2)continue;const d=mDist(P[i],P[j]);if((d<35&&L>d*3+60)||(d<70&&L>400&&L>d*6))best=j}
   i=best>0?best:i+1}
  return out;
 }
