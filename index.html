@@ -90,6 +90,7 @@ main{position:relative}
 .drawbar .chk{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--ink);margin-right:6px}.drawbar .chk input{width:20px;min-height:20px}
 .toast{position:absolute;z-index:1000;right:12px;bottom:24px;background:#15191e;color:#fff;padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .25s;pointer-events:none;max-width:80%}
 .toast.on{opacity:1}
+[id^=rts]{white-space:pre-line}
 .mapbtns{position:absolute;z-index:999;left:12px;bottom:24px;display:flex;gap:6px}
 .mapbtns button{background:var(--panel);box-shadow:0 2px 8px #0002}
 .arrow{font-size:14px;line-height:14px;text-align:center;text-shadow:0 0 3px #fff,0 0 3px #fff}
@@ -99,6 +100,8 @@ main{position:relative}
 .routes .rt{padding:4px 0 8px;border-bottom:1px dashed var(--line)}.routes .rt textarea{min-height:52px;font-size:13.5px}.routes .rt .row{margin-top:4px;gap:6px}.routes .rt button{min-height:32px;font-size:13px}
 .leaflet-container{font:inherit}
 details summary{cursor:pointer;font-size:13px;color:var(--sub)}
+h2[data-fold]{cursor:pointer;user-select:none;justify-content:flex-start}h2[data-fold]::before{content:'▾';color:var(--sub);width:1em}h2[data-fold].shut::before{content:'▸'}h2[data-fold]>button:last-child,h2[data-fold]>.row:last-child{margin-left:auto}.folded{display:none!important}
+details.filt>summary::before{content:'▾ ';color:var(--sub)}details.filt:not([open])>summary::before{content:'▸ '}
 details.filt>summary{font-size:14px;font-weight:700;color:var(--ink);list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:30px}
 .login{position:fixed;inset:0;z-index:2000;background:var(--bg);display:none;place-items:center;padding:24px}
 .login.on{display:grid}.login .card{max-width:380px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:24px;text-align:center}
@@ -122,9 +125,8 @@ details.filt>summary{font-size:14px;font-weight:700;color:var(--ink);list-style:
     <div class="migr" id="migr" hidden>この端末に、クラウド化する前のデータが <b id="migrN"></b> 件あります。 <button id="migrGo" class="pri" style="min-height:30px">クラウドへ移す</button></div>
   </header>
   <div class="scrollpane">
-    <div class="sec" id="editor" hidden></div>
     <div class="sec">
-      <details class="filt" open>
+      <details class="filt" id="filtBox" open>
         <summary><span id="filtTitle">検索</span><button id="clearF" style="min-height:30px;font-size:12.5px">条件をすべて解除</button></summary>
         <div class="grid2" style="margin-top:8px" id="filters">
           <div class="full"><label for="f_q">キーワード（全項目から）</label><input id="f_q" data-f="q" placeholder="例：大使館、到着、首都高"></div>
@@ -147,20 +149,21 @@ details.filt>summary{font-size:14px;font-weight:700;color:var(--ink);list-style:
         </div>
       </details>
     </div>
-    <div class="sec"><h2><span id="cnt">記録</span><span class="row"><button class="pri" id="newRec">＋ 新しい記録</button></span></h2>
-      <div class="listopt"><label for="lmode" style="display:inline">一覧</label><select id="lmode"><option value="visit">来日ごと</option><option value="date">日付順</option></select>
+    <div class="sec" id="editor" hidden></div>
+    <div class="sec"><h2 data-fold="list"><span id="cnt">記録</span><span class="row"><button class="pri" id="newRec">＋ 新しい記録</button></span></h2>
+      <div class="listopt" data-fold-of="list"><label for="lmode" style="display:inline">一覧</label><select id="lmode"><option value="visit">来日ごと</option><option value="date">日付順</option></select>
       <span id="gapBox">間が <input id="vgap" type="number" min="0" max="60" aria-label="来日をまとめる間隔（日）"> 日以内の同じ国の記録を1つの来日にまとめる <label style="display:inline-flex;gap:4px;align-items:center"><input type="checkbox" id="vrole" style="width:18px;min-height:18px">役職も同じ場合だけ</label></span></div></div>
-    <ul class="list" id="list"></ul>
+    <ul class="list" id="list" data-fold-of="list"></ul>
     <div class="sec">
-      <h2>データ</h2>
-      <div class="row">
+      <h2 data-fold="data">データ</h2>
+      <div data-fold-of="data"><div class="row">
         <button id="expJ">書き出し（JSON）</button>
         <button id="expG">書き出し（GeoJSON）</button>
         <label class="btn" style="color:var(--ink);font-size:14px">読み込み<input type="file" id="imp" accept=".json,.geojson,application/json" hidden></label>
       </div>
       <p class="note">JSONはこのツール用の完全バックアップ（入力履歴も含む）。GeoJSONは Google マイマップや QGIS で開けます。読み込みは既存データに追加（同じIDは上書き）。</p>
       <p class="note">道沿いの線は、OpenStreetMap の道路データを使う無料の経路検索（FOSSGIS / OSRM）で計算しています。</p>
-      <details id="sampleBox"><summary>サンプルについて</summary><p class="note">初回は動作確認用のサンプル記録（東京・架空）が入っています。<button id="delSample" class="dng" style="min-height:30px">サンプルを削除</button></p></details>
+      <details id="sampleBox"><summary>サンプルについて</summary><p class="note">初回は動作確認用のサンプル記録（東京・架空）が入っています。<button id="delSample" class="dng" style="min-height:30px">サンプルを削除</button></p></details></div>
     </div>
   </div>
 </aside>
@@ -476,23 +479,23 @@ function render(){VC=null;renderList();renderMap();renderEditor()}
 
 /* ---------- 編集 ---------- */
 const cur=()=>db.records.find(r=>r.id===sel);
-function select(id,fit=true){if(draw)return;if(pinMode&&id!==sel)endPin();sel=id;if(id)selVisit=null;renderList();renderMap();renderEditor();if(fit&&id)fitRec(cur());if(id){if(matchMedia('(max-width:800px)').matches)$('#editor').scrollIntoView({behavior:'smooth'});else $('.scrollpane').scrollTop=0}}
+function select(id,fit=true){if(draw)return;if(pinMode&&id!==sel)endPin();sel=id;if(id)selVisit=null;renderList();renderMap();renderEditor();if(fit&&id)fitRec(cur());if(id){$('#editor').scrollIntoView({behavior:'smooth',block:'start'})}}
 function fitRec(r){if(!r)return;const all=[...(r.routes||[]).flatMap(x=>x.pts),...(r.points||[]).map(p=>[p.lat,p.lng])];if(all.length)map.fitBounds(all,{padding:[40,40],maxZoom:16})}
 
 function routeSec(r,type){
  const hw=false;const rows=(r.routes||[]).map((x,i)=>[x,i]);
- return `<h2 style="margin-top:14px">${hw?'高速の区間':'ルート（一般道・高速まとめて）'}</h2>
- <div class="routes">${rows.map(([x,i])=>`<div class="r"><span class="sw" style="height:14px;background:${recColor(r)}${hw?';outline:2px solid #1f2937':''}"></span><input data-ri="${i}" class="rname" value="${esc(x.name||'')}" placeholder="${hw?'例：首都高 湾岸線 空港中央→有明JCT':'例：羽田空港→迎賓館赤坂離宮'}" aria-label="区間名"><span class="row"><span class="time">${km(dist(x.pts))}</span><span class="badge${hw?' hw':''}">${x.snap?'道沿い':'直線'}</span><button data-edit="${i}">編集</button><button data-rev="${i}" title="向きを反転">⇄</button><button class="dng" data-del="${i}" title="削除">✕</button></span></div><div class="rt"><textarea data-rtext="${i}" rows="2" placeholder="交差点名のルート（例：帝国ホテル → 日比谷（右折） → 霞が関入口（高速入口） → 空港中央（高速出口））">${esc(x.text||'')}</textarea><div class="row"><button data-l2t="${i}" title="地図の線から交差点名の文字ルートを作る">線→文字</button><button data-t2l="${i}" title="文字の交差点名から地図の線を引く">文字→線</button><span class="note" id="rts${i}"></span></div></div>`).join('')||`<p class="note">${hw?'高速の区間はまだありません。':'まだルートがありません。'}</p>`}</div>
+ return `<h2 style="margin-top:14px" data-fold="route">${hw?'高速の区間':'ルート（一般道・高速まとめて）'}</h2>
+ <div data-fold-of="route"><div class="routes">${rows.map(([x,i])=>`<div class="r"><span class="sw" style="height:14px;background:${recColor(r)}${hw?';outline:2px solid #1f2937':''}"></span><input data-ri="${i}" class="rname" value="${esc(x.name||'')}" placeholder="${hw?'例：首都高 湾岸線 空港中央→有明JCT':'例：羽田空港→迎賓館赤坂離宮'}" aria-label="区間名"><span class="row"><span class="time">${km(dist(x.pts))}</span><span class="badge${hw?' hw':''}">${x.snap?'道沿い':'直線'}</span><button data-edit="${i}">編集</button><button data-rev="${i}" title="向きを反転">⇄</button><button class="dng" data-del="${i}" title="削除">✕</button></span></div><div class="rt"><textarea data-rtext="${i}" rows="2" placeholder="交差点名のルート（例：帝国ホテル → 日比谷（右折） → 霞が関入口（高速入口） → 空港中央（高速出口））">${esc(x.text||'')}</textarea><div class="row"><button data-l2t="${i}" title="地図の線から交差点名の文字ルートを作る">線→文字</button><button data-t2l="${i}" title="文字の交差点名から地図の線を引く">文字→線</button><span class="note" id="rts${i}"></span></div></div>`).join('')||`<p class="note">${hw?'高速の区間はまだありません。':'まだルートがありません。'}</p>`}</div>
  <div class="row" style="margin-top:8px"><button id="textNew">＋ 交差点名の文字からルートを作る</button><button id="markAdd" title="特別口など、自分で名前を付けた地点を地図に登録">＋ 地点を登録（特別口など）</button><span class="note">登録地点 ${(H.marks||[]).length}件（地図の紫の印）</span></div>
- <div class="grid2" style="margin-top:8px;align-items:end"><button class="pri" data-add="${type}">＋ ${hw?'高速の区間':'ルート'}を描く</button><div><label for="lib_${type}">過去のルートから追加</label><input id="lib_${type}" data-combo="${hw?'libH':'libG'}" autocomplete="off" placeholder="区間名で検索"></div></div>`;
+ <div class="grid2" style="margin-top:8px;align-items:end"><button class="pri" data-add="${type}">＋ ${hw?'高速の区間':'ルート'}を描く</button><div><label for="lib_${type}">過去のルートから追加</label><input id="lib_${type}" data-combo="${hw?'libH':'libG'}" autocomplete="off" placeholder="区間名で検索"></div></div></div>`;
 }
 function renderEditor(){
  const r=cur(),ed=$('#editor');if(!r){ed.hidden=true;ed.innerHTML='';return}
  ed.hidden=false;
  const f=(k,lab,type='text',extra='',cls='')=>`<div class="${cls}"><label for="e_${k}">${lab}</label><input id="e_${k}" data-k="${k}" type="${type}" value="${esc(r[k]??'')}" ${extra}></div>`;
  const cb=(k,lab,combo,cls='',ph='')=>`<div class="${cls}"><label for="e_${k}">${lab}</label><input id="e_${k}" data-k="${k}" data-combo="${combo}" autocomplete="off" value="${esc(r[k]??'')}" placeholder="${ph}"></div>`;
- ed.innerHTML=`<h2>記録の編集 <button id="closeEd" style="min-height:30px;font-size:12.5px">閉じる</button></h2>
- <div class="grid2">
+ ed.innerHTML=`<h2 data-fold="ed">記録の編集 <button id="closeEd" style="min-height:30px;font-size:12.5px">閉じる</button></h2>
+ <div class="grid2" data-fold-of="ed">
   ${f('date','日付','date')}${f('pass','通過時間','time','class="big"')}
   ${cb('country','国','country','','選択・検索')}${cb('role','役職','role','','手入力（国ごとに保存）')}
   ${cb('from','出発地','place','','ホテル・省庁など')}${cb('to','到着地','place','','ホテル・省庁など')}
@@ -504,11 +507,11 @@ function renderEditor(){
   <div class="full"><label for="e_visit">来日のまとまり（いま：${esc(visits().of.get(r.id)?.name||'')}）</label><select id="e_visit" data-k="visit"><option value=""${!r.visit?' selected':''}>自動で判定</option><option value="split"${r.visit==='split'?' selected':''}>この記録から別の来日として分ける</option><option value="join"${r.visit==='join'?' selected':''}>間が空いていても前の来日に含める</option></select></div>
  </div>
  ${routeSec(r,'general')}
- <h2 style="margin-top:14px">写真 ${(r.photos||[]).length}枚</h2>
- ${(r.photos||[]).length?`<div class="pgrid">${r.photos.map(p=>`<button class="ph" data-ph="${esc(p.id)}" aria-label="写真を拡大"><img data-thumb="${esc(p.id)}" alt=""><span>${esc(p.time||'')}</span></button>`).join('')}</div>`:''}
- <div class="row"><label class="btn pri" style="color:#fff;background:var(--acc);border-color:var(--acc)">写真を追加<input type="file" id="addPh" accept="image/*" multiple hidden></label><span class="note">縮小して保存（長辺1280px）。位置情報があれば地図にピンも立ちます。</span></div>
- <h2 style="margin-top:14px">撮影地・取り込み</h2>
- <div style="margin-bottom:8px">${cb('spot','撮影地（場所の名前）','spot','','例：財務省上、飯倉片町')}</div>
+ <h2 style="margin-top:14px" data-fold="photo">写真 ${(r.photos||[]).length}枚</h2>
+ <div data-fold-of="photo">${(r.photos||[]).length?`<div class="pgrid">${r.photos.map(p=>`<button class="ph" data-ph="${esc(p.id)}" aria-label="写真を拡大"><img data-thumb="${esc(p.id)}" alt=""><span>${esc(p.time||'')}</span></button>`).join('')}</div>`:''}
+ <div class="row"><label class="btn pri" style="color:#fff;background:var(--acc);border-color:var(--acc)">写真を追加<input type="file" id="addPh" accept="image/*" multiple hidden></label><span class="note">縮小して保存（長辺1280px）。位置情報があれば地図にピンも立ちます。</span></div></div>
+ <h2 style="margin-top:14px" data-fold="spot">撮影地・取り込み</h2>
+ <div data-fold-of="spot"><div style="margin-bottom:8px">${cb('spot','撮影地（場所の名前）','spot','','例：財務省上、飯倉片町')}</div>
  <div class="row">
   <button class="pri" id="pinP">撮影地点をピンで置く</button>
   <button id="hereP">現在地を撮影地点に</button>
@@ -516,7 +519,9 @@ function renderEditor(){
   <label class="btn" style="color:var(--ink)">写真の位置だけ読む<input type="file" id="photos" accept="image/jpeg,image/heic,image/*" multiple hidden></label></div>
  <p class="note">ピンは地図上でドラッグして動かせます（右クリック・長押しで削除）。写真からは位置情報（EXIF）と撮影時刻を読み取ります。</p>
  ${(r.points||[]).length?`<h2 style="margin-top:10px">撮影地点 ${r.points.length}件 <span class="row"><button id="ptsRoute" title="撮影時刻順に結んで道沿いのルートを作る">時刻順に結んでルート化</button><button class="dng" id="ptsClear">全削除</button></span></h2><div class="chips">${r.points.map((p,i)=>`<span class="chip" data-pi="${i}" title="地図で表示">📍 ${esc(p.time||'時刻なし')} ${esc(p.label||'')}<button data-pdel="${i}" aria-label="この撮影地点を削除">✕</button></span>`).join('')}</div>`:''}
+ </div>
  <div class="row" style="margin-top:14px;justify-content:space-between"><button id="dupRec">複製</button><button class="dng" id="delRec">この記録を削除</button></div>`;
+ applyFold();
  const ctx={country:()=>cur()?.country||''};
  ed.querySelectorAll('img[data-thumb]').forEach(img=>photoStore.get(img.dataset.thumb).then(ph=>{if(ph&&okImg(ph.thumb))img.src=ph.thumb;else img.alt='読み込めません'}));
  ed.querySelectorAll('[data-combo]').forEach(inp=>{const k=inp.dataset.k,cmb=inp.dataset.combo;
@@ -524,6 +529,11 @@ function renderEditor(){
   combo(inp,{src:SRC[cmb],ctx,strict:k==='country'?v=>ALLC.has(v):null,onCommit:v=>commitHist(k,v,cur())})});
 }
 
+var SECF={};try{SECF=JSON.parse(localStorage.getItem(KEY+'-secfold')||'{}')}catch(e){}
+function applyFold(){const F2=SECF||{};document.querySelectorAll('h2[data-fold]').forEach(h=>h.classList.toggle('shut',!!F2[h.dataset.fold]));document.querySelectorAll('[data-fold-of]').forEach(x=>x.classList.toggle('folded',!!F2[x.dataset.foldOf]))}
+document.addEventListener('click',e=>{const h=e.target.closest('h2[data-fold]');if(!h||e.target.closest('button,input,select,label,a'))return;const k=h.dataset.fold;SECF[k]=!SECF[k];try{localStorage.setItem(KEY+'-secfold',JSON.stringify(SECF))}catch(_){}applyFold()});
+{const fb=$('#filtBox');if(SECF.filt)fb.open=false;fb.addEventListener('toggle',()=>{SECF.filt=!fb.open;try{localStorage.setItem(KEY+'-secfold',JSON.stringify(SECF))}catch(_){}})}
+applyFold();
 const editor=$('#editor');
 editor.addEventListener('focusout',()=>setTimeout(()=>{if(editorStale&&!editor.contains(document.activeElement)){editorStale=false;renderEditor()}},200));
 editor.addEventListener('input',e=>{
@@ -545,12 +555,12 @@ editor.addEventListener('click',e=>{
  else if(b.id==='textNew'){r.routes.push({name:r.from&&r.to?`${r.from}→${r.to}`:'',type:'general',snap:true,via:[],pts:[],text:''});save();render();const ta=$(`[data-rtext="${r.routes.length-1}"]`);if(ta){ta.focus();ta.scrollIntoView({block:'center'})}toast('交差点名を「→」でつないで書き、「文字→線」を押してください',4500)}
  else if(b.id==='markAdd')startMark();
  else if(b.dataset.l2t){const i=+b.dataset.l2t,x=r.routes[i];if(x.text&&!confirmTwice(b))return;const st=m=>{const e=$('#rts'+i);if(e)e.textContent=m};b.disabled=true;
-  routeToText(r,x,st).then(t=>{x.text=t;save();renderEditor();toast('文字のルートを作りました。違う所は書き直せます',4000)}).catch(e=>{st(typeof e==='string'?e:'変換できませんでした');b.disabled=false})}
+  routeToText(r,x,st).then(t=>{x.text=t;save();renderEditor();toast('文字のルートを作りました。違う所は書き直せます',4000)}).catch(e=>{st(typeof e==='string'?e:'変換できませんでした（'+(e&&e.message||e)+'）');b.disabled=false})}
  else if(b.dataset.t2l){const i=+b.dataset.t2l,x=r.routes[i];const st=m=>{const e=$('#rts'+i);if(e)e.textContent=m};b.disabled=true;
   textToVia(x.text||'',st).then(res=>{b.disabled=false;st('');if(res.via.length<2){toast('地図上の場所が2か所以上見つかりませんでした。'+(res.missing.length?'見つからない名前：'+res.missing.join('、'):''),6000);return}
    startDraw(i,false,{via:res.via,modes:res.modes});
    const msg=[];if(res.missing.length)msg.push('見つからなかった名前：'+res.missing.join('、')+'（地図をクリックして点を足すか、地点登録してください）');if(res.guess.length)msg.push('同じ名前が複数あり近い方を選んだ所：'+res.guess.join('、'));
-   toast(msg.length?msg.join(' ／ '):'線を引きました。確認して「完了」を押してください',msg.length?9000:4000)}).catch(e=>{b.disabled=false;st(typeof e==='string'?e:'変換できませんでした')})}
+   toast(msg.length?msg.join(' ／ '):'線を引きました。確認して「完了」を押してください',msg.length?9000:4000)}).catch(e=>{b.disabled=false;st(typeof e==='string'?e:'変換できませんでした（'+(e&&e.message||e)+'）')})}
  else if(b.dataset.rev){const x=r.routes[+b.dataset.rev];x.pts.reverse();if(x.via)x.via.reverse();if(x.legSnap)x.legSnap.reverse();x.legIdx=null;if(x.snap)toast('向きを反転しました。一方通行がある場合は「編集」で道路を再計算してください',4000);save();render()}
  else if(b.dataset.del){if(confirmTwice(b)){r.routes.splice(+b.dataset.del,1);save();render()}}
  else if(b.id==='autoColor'){delete r.color;save();render()}
@@ -564,7 +574,7 @@ editor.addEventListener('click',e=>{
 });
 function confirmTwice(b){if(b.dataset.armed)return true;const t=b.textContent;b.dataset.armed=1;b.textContent='もう一度押して確定';setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent=t}},3000);return false}
 
-$('#newRec').onclick=()=>{const d=new Date();const r={id:uid(),pass:'',date:`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`,country:F.country||'',role:'',mofa:'',kind:'',from:'',to:'',hwIn:'',hwOut:'',regulation:'',notes:'',depart:'',arrive:'',routes:[],points:[]};db.records.push(r);save();sel=r.id;render();$('.scrollpane').scrollTop=0;$('#e_pass').focus()};
+$('#newRec').onclick=()=>{const d=new Date();const r={id:uid(),pass:'',date:`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`,country:F.country||'',role:'',mofa:'',kind:'',from:'',to:'',hwIn:'',hwOut:'',regulation:'',notes:'',depart:'',arrive:'',routes:[],points:[]};db.records.push(r);save();sel=r.id;render();$('#editor').scrollIntoView({block:'start'});$('#e_pass').focus({preventScroll:true})};
 
 /* ---------- 道路に沿った経路（FOSSGIS / OSRM の公開サーバー） ---------- */
 const ROUTERS=['https://routing.openstreetmap.de/routed-car/route/v1/driving/','https://router.project-osrm.org/route/v1/driving/'];
@@ -600,13 +610,24 @@ function buildPts(legs){const pts=[],idx=[];legs.forEach(l=>{idx.push(pts.length
 const legsOrStraight=()=>draw.legs.map((l,i)=>l&&l.pts?l:{pts:[draw.via[i],draw.via[i+1]]});
 
 /* ---------- 交差点名ルート（線⇔文字） ---------- */
-const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+const OVERPASS=['https://overpass.private.coffee/api/interpreter','https://maps.vk.com/osm/tools/overpass/api/interpreter','https://overpass-api.de/api/interpreter'];
+// どのサーバーが何で失敗したかを残し、エラー文に出す（原因の切り分け用）
 async function overpass(q){
- for(const u of OVERPASS){try{const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),30000);
-  const res=await fetch(u,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ctl.signal});clearTimeout(t);
-  if(!res.ok)continue;const j=await res.json();if(j&&Array.isArray(j.elements))return j.elements}catch(e){}}
- return null;
+ const why=[];
+ if(navigator.onLine===false){const e=new Error('offline');e.why=['端末がオフラインです'];throw e}
+ for(const u of OVERPASS){const host=new URL(u).host;const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),45000);
+  try{
+   const res=await fetch(u,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ctl.signal});
+   if(!res.ok){why.push(`${host}: HTTP ${res.status}${res.status===429?'（混雑・回数制限）':res.status===406||res.status===403?'（アクセス拒否）':res.status===504?'（サーバー混雑で時間切れ）':''}`);continue}
+   const txt=await res.text();let j;try{j=JSON.parse(txt)}catch(_){why.push(`${host}: 応答がJSONでない（${txt.slice(0,60).replace(/\s+/g,' ')}）`);continue}
+   if(j&&j.remark&&/error|timed out/i.test(j.remark)&&!(j.elements&&j.elements.length)){why.push(`${host}: ${/timed out/i.test(j.remark)?'検索範囲が広すぎて時間切れ':'クエリエラー'}（${j.remark.slice(0,80)}）`);continue}
+   if(j&&Array.isArray(j.elements))return j.elements;
+   why.push(`${host}: 応答の形式が不明`);
+  }catch(e){why.push(`${host}: ${e.name==='AbortError'?'45秒で応答なし':'接続できない（ネットワーク遮断またはCORS）'}`)}
+  finally{clearTimeout(t)}}
+ const e=new Error('overpass');e.why=why;throw e;
 }
+const opErr=(what,e)=>`${what}のサーバー（OpenStreetMap）に接続できませんでした。\n`+((e&&e.why)||[String(e)]).join('\n');
 const stepCache=new Map();
 async function fetchSteps(a,b){
  const k=lk(a,b);if(stepCache.has(k))return stepCache.get(k);
@@ -649,8 +670,7 @@ async function routeToText(r,rt,status){
  status('交差点名を取得中…');
  let la1=90,la2=-90,lo1=180,lo2=-180;C.P.forEach(([a,b])=>{la1=Math.min(la1,a);la2=Math.max(la2,a);lo1=Math.min(lo1,b);lo2=Math.max(lo2,b)});
  const bb=`${(la1-.004).toFixed(5)},${(lo1-.005).toFixed(5)},${(la2+.004).toFixed(5)},${(lo2+.005).toFixed(5)}`;
- const els=await overpass(`[out:json][timeout:25];(node["highway"="traffic_signals"]["name"](${bb});node["junction"]["name"](${bb});node["highway"="motorway_junction"](${bb}););out;`);
- if(!els)throw '交差点名のサーバー（OpenStreetMap）に接続できませんでした。少し時間をおいて試してください';
+ let els;try{els=await overpass(`[out:json][timeout:25];(node["highway"="traffic_signals"]["name"](${bb});node["junction"]["name"](${bb});node["highway"="motorway_junction"](${bb}););out;`)}catch(e){throw opErr('交差点名',e)}
  const ev=[];const add=(s,name,kind,turn='')=>{if(name)ev.push({s,name,kind,turn})};
  const hwAtS=s=>{const p=C.near(C.at(s));const g=C.segAt(p.k);return g?g.hw:null};
  for(const e of els){const nm=(e.tags.name||'').trim();const jn=e.tags.highway==='motorway_junction';const nmj=nm||(jn&&e.tags.ref)||'';if(!nmj)continue;
@@ -705,8 +725,7 @@ async function textToVia(text,status){
  if(need.length){
   status('地名を検索中…');const c=map.getCenter();const R=.45;
   const bb=`${(c.lat-R).toFixed(4)},${(c.lng-R*1.2).toFixed(4)},${(c.lat+R).toFixed(4)},${(c.lng+R*1.2).toFixed(4)}`;
-  const els=await overpass(`[out:json][timeout:30];nwr["name"~"^(${need.map(rxEsc).join('|')})"](${bb});out center 400;`);
-  if(!els)throw '地名検索のサーバー（OpenStreetMap）に接続できませんでした。少し時間をおいて試してください';
+  let els;try{els=await overpass(`[out:json][timeout:30];nwr["name"~"^(${need.map(rxEsc).join('|')})"](${bb});out center 400;`)}catch(e){throw opErr('地名検索',e)}
   for(const x of res){if(x.pt)continue;const b=xName(x.name),rx=new RegExp('^'+rxEsc(b)+'(交差点)?$'),rp=new RegExp('^'+rxEsc(b));
    let hit=els.filter(e=>rx.test((e.tags&&e.tags.name||'').replace(/\s/g,'')));if(!hit.length)hit=els.filter(e=>rp.test((e.tags&&e.tags.name||'').replace(/\s/g,'')));
    const pts=hit.map(e=>e.center?[e.center.lat,e.center.lon]:[e.lat,e.lon]).filter(p=>p[0]!=null);
