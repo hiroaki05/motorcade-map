@@ -145,7 +145,7 @@ details.filt>summary{font-size:14px;font-weight:700;color:var(--ink);list-style:
           <div class="full"><span class="lab">到着時間</span><div class="pair"><input type="time" data-f="arrFrom" aria-label="到着時間（から）"><span>〜</span><input type="time" data-f="arrTo" aria-label="到着時間（まで）"></div></div>
           <div class="full"><label for="f_visit">来日</label><input id="f_visit" data-f="visit" data-combo="visit" autocomplete="off" placeholder="すべて（例：2026年11月 アメリカ）"></div>
           <div class="full"><label for="f_route">ルートの区間名</label><input id="f_route" data-f="route" data-combo="routeG" autocomplete="off" placeholder="すべて"></div>
-          <div class="full"><label for="cb">線の色分け</label><select id="cb"><option value="country">国</option><option value="kind">行事</option><option value="mofa">取り扱い</option></select></div>
+          <div class="full"><label for="cb">線の色分け</label><select id="cb"><option value="reg">規制（なし・空欄＝青／それ以外＝赤）</option><option value="country">国</option><option value="kind">行事</option><option value="mofa">取り扱い</option></select></div>
         </div>
       </details>
     </div>
@@ -376,7 +376,8 @@ let sel=null,draw=null;
 const F={};
 const colorKey=r=>({country:r.country,kind:r.kind,mofa:r.mofa})[$('#cb').value]||'';
 const colorOf=k=>{if(!k)return '#64748b';let h=0;for(const c of k)h=(h*31+c.charCodeAt(0))>>>0;return PAL[h%PAL.length]};
-const recColor=r=>r.color||colorOf(colorKey(r));
+const regColor=r=>{const v=String(r.regulation||'').trim();return !v||v==='なし'?'#1d4ed8':'#dc2626'};
+const recColor=r=>r.color||($('#cb').value==='reg'?regColor(r):colorOf(colorKey(r)));
 const dist=pts=>{let d=0;for(let i=1;i<pts.length;i++)d+=map.distance(pts[i-1],pts[i]);return d};
 const km=m=>(m/1000).toFixed(m<10000?2:1)+' km';
 
