@@ -554,8 +554,10 @@ editor.addEventListener('click',e=>{
  else if(b.dataset.edit)startDraw(+b.dataset.edit,false);
  else if(b.id==='textNew'){r.routes.push({name:r.from&&r.to?`${r.from}→${r.to}`:'',type:'general',snap:true,via:[],pts:[],text:''});save();render();const ta=$(`[data-rtext="${r.routes.length-1}"]`);if(ta){ta.focus();ta.scrollIntoView({block:'center'})}toast('交差点名を「→」でつないで書き、「文字→線」を押してください',4500)}
  else if(b.id==='markAdd')startMark();
- else if(b.dataset.l2t){const i=+b.dataset.l2t,x=r.routes[i];if(x.text&&!confirmTwice(b))return;const st=m=>{const e=$('#rts'+i);if(e)e.textContent=m};b.disabled=true;
-  routeToText(r,x,st).then(t=>{x.text=t;save();renderEditor();toast('文字のルートを作りました。違う所は書き直せます',4000)}).catch(e=>{st(typeof e==='string'?e:'変換できませんでした（'+(e&&e.message||e)+'）');b.disabled=false})}
+ else if(b.dataset.l2t){const i=+b.dataset.l2t,x=r.routes[i];if(x.text&&!confirmTwice(b))return;let src=x;if(draw&&draw.ri===i){if(draw.legs.some(l=>l&&l.busy)){toast('道路の計算中です。少し待ってから押してください');return}if(draw.via.length<2){toast('線を2点以上描いてください');return}
+   const {pts,idx}=buildPts(legsOrStraight());const md=draw.modes.slice(0,draw.via.length-1).map(v=>v!==false);const sn=md.some(Boolean);src={...x,via:draw.via.map(p=>[...p]),pts,snap:sn,legIdx:sn?idx:null,legSnap:md.every(Boolean)||!sn?null:md}}
+   const st=m=>{const e=$('#rts'+i);if(e)e.textContent=m};b.disabled=true;
+  routeToText(r,src,st).then(t=>{x.text=t;save();renderEditor();toast('文字のルートを作りました。違う所は書き直せます',4000)}).catch(e=>{st(typeof e==='string'?e:'変換できませんでした（'+(e&&e.message||e)+'）');b.disabled=false})}
  else if(b.dataset.t2l){const i=+b.dataset.t2l,x=r.routes[i];const st=m=>{const e=$('#rts'+i);if(e)e.textContent=m};b.disabled=true;
   textToVia(x.text||'',st).then(res=>{b.disabled=false;st('');if(res.via.length<2){toast('地図上の場所が2か所以上見つかりませんでした。'+(res.missing.length?'見つからない名前：'+res.missing.join('、'):''),6000);return}
    startDraw(i,false,{via:res.via,modes:res.modes});
@@ -654,7 +656,7 @@ function chain(segs){
 function turnAt(C,s){const a=C.at(s-35),b=C.at(s),c=C.at(s+35);if(map.distance(a,b)<10||map.distance(b,c)<10)return '';let d=((bearing(b,c)-bearing(a,b))+540)%360-180;if(Math.abs(d)>150)return 'Uターン';if(d>45)return '右折';if(d<-45)return '左折';return ''}
 const hwName=st=>{const n=(st.name||'').trim(),r=(st.ref||'').trim();return n&&r&&!n.includes(r)?`${n}(${r})`:(n||r)};
 async function routeToText(r,rt,status){
- if(!rt.pts||rt.pts.length<2)throw '線がありません';
+ if(!rt.pts||rt.pts.length<2)throw '線がありません（地図に線を描くか、「文字→線」の後に「完了」を押してください）';
  const marks=(H.marks||[]).filter(m=>m&&m.name);
  // 1) 区間ごとに道路の種類（高速か）と曲がり方を取得
  const segs=[];const nL=rt.via?rt.via.length-1:0;
@@ -723,11 +725,30 @@ async function textToVia(text,status){
  const marks=H.marks||[];const res=names.map(n=>{const m=marks.find(x=>xName(x.name)===xName(n));return {name:n,pt:m?[m.lat,m.lng]:null,mark:m||null,cands:[]}});
  const need=[...new Set(res.filter(x=>!x.pt).map(x=>xName(x.name)))];
  if(need.length){
-  status('地名を検索中…');const c=map.getCenter();const R=.45;
-  const bb=`${(c.lat-R).toFixed(4)},${(c.lng-R*1.2).toFixed(4)},${(c.lat+R).toFixed(4)},${(c.lng+R*1.2).toFixed(4)}`;
-  let els;try{els=await overpass(`[out:json][timeout:30];nwr["name"~"^(${need.map(rxEsc).join('|')})"](${bb});out center 400;`)}catch(e){throw opErr('地名検索',e)}
-  for(const x of res){if(x.pt)continue;const b=xName(x.name),rx=new RegExp('^'+rxEsc(b)+'(交差点)?$'),rp=new RegExp('^'+rxEsc(b));
-   let hit=els.filter(e=>rx.test((e.tags&&e.tags.name||'').replace(/\s/g,'')));if(!hit.length)hit=els.filter(e=>rp.test((e.tags&&e.tags.name||'').replace(/\s/g,'')));
+  status('地名を検索中…');const c=map.getCenter();
+  // 重い正規表現検索をやめ、名前の完全一致（表記ゆれ・「交差点」付きも）で探す。範囲は地図中心±約30km
+  const R=.27,bb=`${(c.lat-R).toFixed(4)},${(c.lng-R*1.2).toFixed(4)},${(c.lat+R).toFixed(4)},${(c.lng+R*1.2).toFixed(4)}`;
+  const vars=n=>{let out=[n];if(/[ヶケがヵ]/.test(n))out=['ヶ','ケ','が','ヵ'].map(k=>n.replace(/[ヶケがヵ]/g,k));return [...new Set(out.flatMap(v=>[v,v+'交差点']))]};
+  const qs=s2=>s2.replace(/\\/g,'\\\\').replace(/"/g,'\\"');
+  const allV=[...new Set(need.flatMap(vars))];
+  let els=[],opFail=null;
+  try{els=await overpass(`[out:json][timeout:20][bbox:${bb}];(${allV.map(v=>`node["name"="${qs(v)}"];way["name"="${qs(v)}"];`).join('')});out center 300;`)}catch(e){opFail=e}
+  // Overpassで見つからない・失敗した名前は Nominatim（OSMの住所検索）で1件ずつ探す（1秒1回の利用規約を守る）
+  const nomi=[];const viewbox=`${(c.lng-R*1.2).toFixed(4)},${(c.lat+R).toFixed(4)},${(c.lng+R*1.2).toFixed(4)},${(c.lat-R).toFixed(4)}`;
+  const nfound=n=>els.some(e=>vars(n).includes((e.tags&&e.tags.name||'').replace(/\s/g,'')));
+  const left=need.filter(n=>!nfound(n));let nErr=null;
+  for(let k=0;k<left.length;k++){const n=left[k];status(`地名を検索中…（${n}）`);if(k)await new Promise(r=>setTimeout(r,1100));
+   try{const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),15000);
+    const res2=await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&accept-language=ja&bounded=1&viewbox=${viewbox}&q=${encodeURIComponent(n)}`,{signal:ctl.signal});clearTimeout(t);
+    if(!res2.ok){nErr=`nominatim: HTTP ${res2.status}`;continue}
+    (await res2.json()).forEach(o=>nomi.push({lat:+o.lat,lon:+o.lon,tags:{name:(o.name||'').replace(/\s/g,'')||n},q:n}));
+   }catch(e){nErr=`nominatim: ${e.name==='AbortError'?'15秒で応答なし':'接続できない'}`}}
+  els=els.concat(nomi);
+  if(!els.length&&(opFail||nErr))throw opErr('地名検索',{why:[...((opFail&&opFail.why)||[]),...(nErr?[nErr]:[])]});
+  for(const x of res){if(x.pt)continue;const b=xName(x.name),vs=vars(b),rp=new RegExp('^'+rxEsc(b));
+   let hit=els.filter(e=>!e.q&&vs.includes((e.tags&&e.tags.name||'').replace(/\s/g,'')));
+   if(!hit.length)hit=els.filter(e=>e.q===b&&rp.test(e.tags.name));
+   if(!hit.length)hit=els.filter(e=>e.q===b).slice(0,1);
    const pts=hit.map(e=>e.center?[e.center.lat,e.center.lon]:[e.lat,e.lon]).filter(p=>p[0]!=null);
    const cl=[];pts.forEach(p=>{const g=cl.find(g=>map.distance(g.c,p)<250);if(g){g.n++;g.c=[(g.c[0]*(g.n-1)+p[0])/g.n,(g.c[1]*(g.n-1)+p[1])/g.n]}else cl.push({c:p,n:1})});
    x.cands=cl.map(g=>[r5(g.c[0]),r5(g.c[1])]);if(x.cands.length===1)x.pt=x.cands[0];}
