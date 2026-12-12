@@ -582,33 +582,51 @@ $('#newRec').onclick=()=>{const d=new Date();const r={id:uid(),pass:'',date:`${d
 const ROUTERS=['https://routing.openstreetmap.de/routed-car/route/v1/driving/','https://router.project-osrm.org/route/v1/driving/'];
 const legCache=new Map();const r5=v=>Math.round(v*1e5)/1e5;
 const lk=(a,b)=>a[0]+','+a[1]+'|'+b[0]+','+b[1];
-async function fetchLeg(a,b){
- const k=lk(a,b);if(legCache.has(k))return legCache.get(k);
+// 区間 a→b を、前後の経由点も含めた1回の経路計算で求める（経由点でのUターン防止 continue_straight）。
+// 返すのは道路上の線だけ（クリック位置そのものへの「ひげ」は付けない）
+const ctxKey=(v,i,modes)=>{const pre=i>0&&modes[i-1]!==false?v[i-1]:null,nx=i+2<v.length&&modes[i+1]!==false?v[i+2]:null;return (pre?pre.join(',')+'>':'')+lk(v[i],v[i+1])+(nx?'>'+nx.join(','):'')};
+async function fetchLeg(a,b,pre,nx){
+ const k=(pre?pre.join(',')+'>':'')+lk(a,b)+(nx?'>'+nx.join(','):'');if(legCache.has(k))return legCache.get(k);
+ const wp=[pre,a,b,nx].filter(Boolean),m=pre?1:0;
  for(const base of ROUTERS){
   try{const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),12000);
-   const res=await fetch(`${base}${a[1]},${a[0]};${b[1]},${b[0]}?overview=full&geometries=geojson`,{signal:ctl.signal});clearTimeout(t);
-   if(!res.ok)continue;const j=await res.json();if(j.code!=='Ok'||!j.routes||!j.routes[0])continue;
-   const full=[a,...j.routes[0].geometry.coordinates.map(([x,y])=>[r5(y),r5(x)]),b];
+   const res=await fetch(`${base}${wp.map(p=>p[1]+','+p[0]).join(';')}?overview=false&steps=true&geometries=geojson&continue_straight=true`,{signal:ctl.signal});clearTimeout(t);
+   if(!res.ok)continue;const j=await res.json();if(j.code!=='Ok'||!j.routes||!j.routes[0]||!j.routes[0].legs[m])continue;
+   const g=[];j.routes[0].legs[m].steps.forEach(st=>(st.geometry.coordinates||[]).forEach(([x,y])=>{const q=[r5(y),r5(x)];const l=g[g.length-1];if(!l||l[0]!==q[0]||l[1]!==q[1])g.push(q)}));
+   const full=g.length>=2?g:[a,b];
    legCache.set(k,full);return full;
   }catch(e){}
  }
  return null;
+}
+// 経由点の前後で「行って戻る」「ブロックを一周する」部分を切り取る（上下線・反対車線に吸着した時の回り込み対策）
+const mDist=(p,q)=>{const y=(p[0]-q[0])*111320,x=(p[1]-q[1])*111320*Math.cos(p[0]*Math.PI/180);return Math.hypot(x,y)};
+function trimJoint(A,B){
+ if(A.length<3&&B.length<3)return [A,B];
+ const ta=[0],tb=[0];for(let i=A.length-2;i>=0&&ta[ta.length-1]<1500;i--)ta.push(ta[ta.length-1]+mDist(A[i],A[i+1]));
+ for(let j=1;j<B.length&&tb[tb.length-1]<1500;j++)tb.push(tb[tb.length-1]+mDist(B[j-1],B[j]));
+ let best=null;
+ for(let s=0;s<ta.length;s++){const pa=A[A.length-1-s];for(let t=0;t<tb.length;t++){if(s===0&&t===0)continue;const loop=ta[s]+tb[t];if(loop>1500)break;
+  const d=mDist(pa,B[t]);if(d<35&&loop>d*3+60&&(!best||loop>best.loop))best={s,t,loop}}}
+ if(!best)return [A,B];
+ return [A.slice(0,A.length-best.s),B.slice(best.t)];
 }
 let qa=0;const qq=[];const queue=fn=>{qq.push(fn);pump()};
 function pump(){while(qa<2&&qq.length){qa++;qq.shift()().finally(()=>{qa--;pump()})}}
 function legsFill(){
  if(!draw)return;const v=draw.via;draw.legs.length=Math.max(0,v.length-1);draw.modes.length=draw.legs.length;
  for(let i=0;i<v.length-1;i++){
-  const a=v[i],b=v[i+1],k=lk(a,b),lg=draw.legs[i];
-  const sn=draw.modes[i]!==false;
+  const a=v[i],b=v[i+1],k=ctxKey(v,i,draw.modes),lg=draw.legs[i];
+  const sn=draw.modes[i]!==false;const pre=i>0&&draw.modes[i-1]!==false?v[i-1]:null,nx=i+2<v.length&&draw.modes[i+1]!==false?v[i+2]:null;
   if(lg&&lg.k===k&&lg.snap===sn&&(lg.pts||lg.busy))continue;
   if(!sn){draw.legs[i]={k,snap:false,pts:[a,b]};continue}
   const c=legCache.get(k);if(c){draw.legs[i]={k,snap:true,pts:c};continue}
   draw.legs[i]={k,snap:true,pts:null,busy:true};
-  queue(()=>fetchLeg(a,b).then(p=>{if(!draw)return;if(!p)toast('道路の経路を計算できませんでした（通信を確認）。この区間は直線になります',4000);draw.legs.forEach(l=>{if(l&&l.k===k&&l.busy){l.pts=p||[a,b];l.busy=false;l.fail=!p}});drawRender()}));
+  queue(()=>fetchLeg(a,b,pre,nx).then(p=>{if(!draw)return;if(!p)toast('道路の経路を計算できませんでした（通信を確認）。この区間は直線になります',4000);draw.legs.forEach(l=>{if(l&&l.k===k&&l.busy){l.pts=p||[a,b];l.busy=false;l.fail=!p}});drawRender()}));
  }
 }
-function buildPts(legs){const pts=[],idx=[];legs.forEach(l=>{idx.push(pts.length?pts.length-1:0);pts.push(...(pts.length?l.pts.slice(1):l.pts))});return {pts,idx}}
+function buildPts(legs0){const legs=legs0.map(l=>({...l,pts:l.pts.slice()}));for(let i=0;i+1<legs.length;i++){if(legs[i].snap===false||legs[i+1].snap===false||legs[i].kind==='straight')continue;const [A,B]=trimJoint(legs[i].pts,legs[i+1].pts);legs[i].pts=A;legs[i+1].pts=B}
+ const pts=[],idx=[];legs.forEach(l=>{idx.push(pts.length?pts.length-1:0);pts.push(...(pts.length?l.pts.slice(1):l.pts))});return {pts,idx}}
 const legsOrStraight=()=>draw.legs.map((l,i)=>l&&l.pts?l:{pts:[draw.via[i],draw.via[i+1]]});
 
 /* ---------- 交差点名ルート（線⇔文字） ---------- */
@@ -780,7 +798,7 @@ function startDraw(ri,isNew,ov){
  if(!rt.via&&!ov){toast('点の多い軌跡（GPXなど）は編集できません。向きの反転・削除のみ可能です',4000);return}
  const snap=isNew?(rt.snap!==false&&snapPref):!!rt.snap;
  const nL=Math.max(0,rt.via.length-1);const modes=Array.isArray(rt.legSnap)&&rt.legSnap.length===nL?rt.legSnap.map(Boolean):Array(nL).fill(isNew?snap:!!rt.snap);
- if(rt.snap&&rt.legIdx&&rt.legIdx.length===nL){rt.legIdx.forEach((s,i)=>{if(!modes[i])return;const e=rt.legIdx[i+1]??rt.pts.length-1;legCache.set(lk(rt.via[i],rt.via[i+1]),rt.pts.slice(s,e+1))})}
+ if(rt.snap&&rt.legIdx&&rt.legIdx.length===nL){rt.legIdx.forEach((s,i)=>{if(!modes[i])return;const e=rt.legIdx[i+1]??rt.pts.length-1;legCache.set(ctxKey(rt.via,i,modes),rt.pts.slice(s,e+1))})}
  draw={ri,isNew,orig:JSON.parse(JSON.stringify(rt)),via:rt.via.map(p=>[...p]),snap:modes.length?modes[modes.length-1]:snap,modes,legs:[]};
  if(ov){draw.via=ov.via.map(p=>[...p]);draw.modes=ov.modes.slice();draw.snap=true}
  $('#dSnap').checked=draw.snap;
