@@ -849,9 +849,10 @@ function markIcon(c){return L.divIcon({className:'',iconSize:[14,14],iconAnchor:
 $('#mkSave').onclick=()=>{const n=$('#mkName').value.trim();if(!markTmp)return toast('先に地図をクリックして場所を選んでください');if(!n)return toast('名前を入れてください');const ll=markTmp.getLatLng();
  H.marks=(H.marks||[]).filter(m=>m.name!==n);H.marks.push({name:n,lat:r5(ll.lat),lng:r5(ll.lng),line:$('#mkLine').checked});saveHist();markTmp.remove();markTmp=null;$('#mkName').value='';renderMap();renderEditor();toast(`「${n}」を登録しました`)};
 $('#mkDone').onclick=()=>endMark();
-function renderMarks(){const ml=window.__ml||(window.__ml=L.layerGroup().addTo(map));ml.clearLayers();(H.marks||[]).forEach(m=>{const mk=L.marker([m.lat,m.lng],{icon:markIcon(m.line?'#ea580c':'#7c3aed'),draggable:true,zIndexOffset:-100}).bindTooltip(`${esc(m.name)}${m.line?'（前後は直線）':''}<br><small>ドラッグで移動・右クリック（長押し）で削除</small>`,{direction:'top'}).addTo(ml);
+function renderMarks(){const ml=window.__ml||(window.__ml=L.layerGroup().addTo(map));ml.clearLayers();(H.marks||[]).forEach(m=>{const mk=L.marker([m.lat,m.lng],{icon:markIcon(m.line?'#ea580c':'#7c3aed'),draggable:!draw,zIndexOffset:draw?600:-100}).bindTooltip(`${esc(m.name)}${m.line?'（前後は直線）':''}<br><small>${draw?'タップで経路の点に追加':'ドラッグで移動・右クリック（長押し）で削除'}</small>`,{direction:'top'}).addTo(ml);
+ mk.on('click',ev=>{if(!draw)return;L.DomEvent.stop(ev);addVia([m.lat,m.lng],m);toast(`「${m.name}」を経路に追加しました`,1800)});
  mk.on('dragend',ev=>{const ll=ev.target.getLatLng();m.lat=r5(ll.lat);m.lng=r5(ll.lng);saveHist()});
- mk.on('contextmenu',()=>{H.marks=H.marks.filter(x=>x!==m);saveHist();renderMarks();renderEditor();toast(`「${m.name}」を削除しました`)})})}
+mk.on('contextmenu',()=>{if(draw)return;H.marks=H.marks.filter(x=>x!==m);saveHist();renderMarks();renderEditor();toast(`「${m.name}」を削除しました`)})})}
 
 /* ---------- ルート描画 ---------- */
 const dl=L.layerGroup().addTo(map);
@@ -897,7 +898,10 @@ let pinMode=false;
 function startPin(){if(draw)return;pinMode=true;$('#pinbar').classList.add('on');map.getContainer().style.cursor='crosshair'}
 function endPin(){pinMode=false;$('#pinbar').classList.remove('on');map.getContainer().style.cursor=''}
 map.on('click',e=>{if(pinMode){const r=cur();if(!r)return endPin();r.points.push({lat:+e.latlng.lat.toFixed(6),lng:+e.latlng.lng.toFixed(6),time:r.pass||'',label:`撮影地点${r.points.length+1}`});save();render();return}});
-map.on('click',e=>{if(!draw)return;draw.via.push([r5(e.latlng.lat),r5(e.latlng.lng)]);if(draw.via.length>1)draw.modes[draw.via.length-2]=draw.snap;legsFill();drawRender()});
+// 経由点を足す。登録地点（前後は直線の指定あり）に接する区間は直線にする
+const lineMarkAt=p=>(H.marks||[]).some(m=>m.line&&Math.abs(m.lat-p[0])<1e-6&&Math.abs(m.lng-p[1])<1e-6);
+function addVia(pt,mark){if(!draw)return;const p=[r5(pt[0]),r5(pt[1])];draw.via.push(p);const n=draw.via.length;if(n>1){const prev=draw.via[n-2];draw.modes[n-2]=(mark&&mark.line)||lineMarkAt(prev)?false:draw.snap}legsFill();drawRender()}
+map.on('click',e=>{if(!draw)return;addVia([e.latlng.lat,e.latlng.lng])});
 $('#dUndo').onclick=()=>{if(draw){draw.via.pop();draw.modes.length=Math.max(0,draw.via.length-1);legsFill();drawRender()}};
 $('#dSnap').onchange=e=>{if(!draw)return;draw.snap=e.target.checked;snapPref=draw.snap;draw.modes=draw.modes.map(()=>draw.snap);try{localStorage.setItem(KEY+'-snap',draw.snap?'1':'0')}catch(_){}legsFill();drawRender()};
 let pendingRemote=false;
