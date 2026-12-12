@@ -682,7 +682,8 @@ function chain(segs){
  const segAt=k=>segs[K[Math.min(k+1,K.length-1)]];
  return {P,S,len:s,near,at,segAt};
 }
-function turnAt(C,s){const a=C.at(s-35),b=C.at(s),c=C.at(s+35);if(map.distance(a,b)<10||map.distance(b,c)<10)return '';let d=((bearing(b,c)-bearing(a,b))+540)%360-180;if(Math.abs(d)>150)return 'Uターン';if(d>45)return '右折';if(d<-45)return '左折';return ''}
+// 交差点の点が線の曲がり角から少しずれていても測れるよう、前後20〜80mの向きで比べる
+function turnAt(C,s){const a=C.at(s-80),a2=C.at(s-20),c2=C.at(s+20),c=C.at(s+80);if(map.distance(a,a2)<15||map.distance(c2,c)<15)return '';let d=((bearing(c2,c)-bearing(a,a2))+540)%360-180;if(Math.abs(d)>150)return 'Uターン';if(d>40)return '右折';if(d<-40)return '左折';return ''}
 const hwName=st=>{const n=(st.name||'').trim(),r=(st.ref||'').trim();return n&&r&&!n.includes(r)?`${n}(${r})`:(n||r)};
 async function routeToText(r,rt,status){
  if(!rt.pts||rt.pts.length<2)throw '線がありません（地図に線を描くか、「文字→線」の後に「完了」を押してください）';
@@ -736,7 +737,20 @@ async function routeToText(r,rt,status){
  // 5) 並べて重複をまとめる
  ev.sort((a,b)=>a.s-b.s);
  const out=[];for(const e of ev){const last=out.slice(-4).find(o=>o.name===e.name&&Math.abs(o.s-e.s)<150);if(last){if(e.kind==='in'||e.kind==='out')last.kind=e.kind;continue}out.push({...e})}
+ // 右左折は、道路の経路計算（OSRM）の曲がる指示を使う。名前のない交差点で曲がった時は近くの名前付き交差点に付けるか、道路名で書く
+ const mans=[];segs.forEach(g=>{const st=g.step;if(!st||!st.maneuver||g.hw)return;const mv=st.maneuver,t=mv.type||'',md=mv.modifier||'';
+  if(/depart|arrive|merge|ramp|roundabout|rotary|exit|notification/.test(t))return;
+  const w=md==='uturn'?'Uターン':/^(sharp )?right$/.test(md)?'右折':/^(sharp )?left$/.test(md)?'左折':'';if(!w||!mv.location)return;
+  const q=C.near([mv.location[1],mv.location[0]]);if(q.d>30)return;mans.push({s:q.s,turn:w,road:(st.name||'').trim()})});
+ const xs=out.filter(e=>e.kind==='x');
+ for(const m of mans){let b=null;for(const x of xs){const d=Math.abs(x.s-m.s);if(d<=45&&!x.turn&&(!b||d<b.d))b={x,d}}if(b){b.x.turn=m.turn;m.used=1}}
+ for(const m of mans){if(m.used)continue;let b=null;for(const x of xs){const d=Math.abs(x.s-m.s);if(d<=120&&!x.turn&&(!b||d<b.d))b={x,d}}if(b){b.x.turn=m.turn;m.used=1}else out.push({s:m.s,kind:'turn',name:m.turn,turn:m.turn,road:m.road})}
+ out.sort((a,b)=>a.s-b.s);
+ const roadAt=s=>{const g=C.segAt(C.near(C.at(s)).k);return g&&g.kind==='road'};
  const parts=out.map(e=>{
+  if(e.kind==='turn')return `${e.turn}（${e.road?e.road+'へ':'名前のない交差点'}）`;
+  if(e.kind==='x'&&e.turn)return `${e.name}（${e.turn}）`;
+  if(e.kind==='x'&&roadAt(e.s)&&mans.length)return e.name;
   if(e.kind==='in')return e.name?`${e.name}（高速入口${e.road?'・'+e.road:''}）`:`高速入口${e.road?`（${e.road}）`:''}`;
   if(e.kind==='out')return e.name?`${e.name}（高速出口）`:'高速出口';
   if(e.kind==='jct')return e.name;
@@ -760,7 +774,7 @@ const normRouteText=t=>splitRouteRaw(t).join(' → ');
 function parseRouteText(t){return splitRouteRaw(t).map(stripNote).filter(Boolean)}
 const xName=n=>n.replace(/\s/g,'').replace(/交差点$/,'');
 async function textToVia(text,status){
- const raws=splitRouteRaw(text),names=raws.map(stripNote);if(names.length<2)throw '2か所以上の名前を「→」でつないで書いてください';
+ const raws0=splitRouteRaw(text).filter(x=>!new RegExp('^('+TURNW+')$').test(stripNote(x))),raws=raws0,names=raws.map(stripNote);if(names.length<2)throw '2か所以上の名前を「→」でつないで書いてください';
  const marks=H.marks||[];const res=names.map((n,i)=>{const m=marks.find(x=>xName(x.name)===xName(n));return {name:n,raw:raws[i],pt:m?[m.lat,m.lng]:null,mark:m||null,cands:[]}});
  const need=[...new Set(res.filter(x=>!x.pt).map(x=>xName(x.name)))];
  if(need.length){
