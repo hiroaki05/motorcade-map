@@ -459,7 +459,7 @@ function renderMap(){
    const l3=r.depart||r.arrive?[r.depart&&'出発 '+r.depart,r.arrive&&'到着 '+r.arrive].filter(Boolean).join(' ／ '):(r.pass||r.spot?['撮影',r.pass,r.spot].filter(Boolean).join(' '):'');
    const tipOf=n=>[n&&`<b>${esc(n)}</b>`,l2&&esc(l2),l3&&`<span class="t3">${esc(l3)}</span>`].filter(Boolean).join('<br>')||esc(rt.name||'経路');
    const xn=ll=>{const X=rt.xpts;if(!X||!X.length)return '';let b=null,bd=150;for(const x of X){const d=map.distance(ll,[x.a,x.o]);if(d<bd){bd=d;b=x}}return b?b.n:''};
-   [bg,ln].forEach(l=>{l.bindTooltip(tipOf(''),{sticky:true,className:'rtip'});l.on('mousemove',e=>{l.setTooltipContent(tipOf(xn(e.latlng)))});l.on('click',e=>{const n=xn(e.latlng);select(r.id);if(n)toast('交差点：'+n,2500)})});
+   [bg,ln].forEach(l=>{l.bindTooltip(tipOf(''),{sticky:true,className:'rtip'});l.on('mousemove',e=>{l.setTooltipContent(tipOf(xn(e.latlng)))});l.on('click',e=>{const n=xn(e.latlng);select(r.id,false,false);if(n)toast('交差点：'+n,2500)})});
    if(!dim&&sel===r.id&&r.spot){const sn=xName(stripNote(r.spot));const mk=(H.marks||[]).find(m=>xName(m.name)===sn);const xp=(rt.xpts||[]).find(x=>xName(x.n)===sn);const at=mk?[mk.lat,mk.lng]:xp?[xp.a,xp.o]:null;
     if(at)L.marker(at,{icon:L.divIcon({className:'',iconSize:[24,24],iconAnchor:[12,12],html:'<div class="spotmk" title="撮影地">📷</div>'}),zIndexOffset:400}).bindTooltip('撮影地：'+esc(r.spot),{direction:'top'}).addTo(lay)}
    if(!dim){arrowsFor(rt.pts,c).forEach(m=>m.addTo(lay));
@@ -469,7 +469,7 @@ function renderMap(){
   if(!dim)(r.points||[]).forEach((p,pi)=>{const mine=sel===r.id&&!draw;
    const m=L.marker([p.lat,p.lng],{draggable:mine,icon:pinIcon(c)}).bindTooltip(`撮影地点 ${esc(p.time||'')} ${esc(p.label||'')}`,{direction:'top',offset:[0,-30]}).addTo(lay);
    if(p.photoId){m.bindPopup(()=>{const d=document.createElement('div');d.textContent='写真を読み込み中…';photoStore.get(p.photoId).then(ph=>{if(!ph||!okImg(ph.thumb)){d.textContent='写真が見つかりません';return}d.textContent='';const im=document.createElement('img');im.className='popimg';im.src=ph.thumb;im.alt='';im.onclick=()=>openLB(r,p.photoId);const cp=document.createElement('div');cp.className='note';cp.textContent=`${p.time||''} ${r.spot||''}`;d.append(im,cp)});return d},{maxWidth:260})}
-   m.on('click',()=>select(r.id,false));
+   m.on('click',()=>select(r.id,false,false));
    if(mine){m.on('dragend',ev=>{const ll=ev.target.getLatLng();p.lat=+ll.lat.toFixed(6);p.lng=+ll.lng.toFixed(6);save()});m.on('contextmenu',()=>{r.points.splice(pi,1);save();render();toast('撮影地点を削除しました')})}
   });
  }
@@ -492,7 +492,7 @@ function render(){VC=null;renderList();renderMap();renderEditor()}
 
 /* ---------- 編集 ---------- */
 const cur=()=>db.records.find(r=>r.id===sel);
-function select(id,fit=true){if(draw)return;if(pinMode&&id!==sel)endPin();sel=id;if(id)selVisit=null;renderList();renderMap();renderEditor();if(fit&&id)fitRec(cur());if(id){$('#editor').scrollIntoView({behavior:'smooth',block:'start'})}}
+function select(id,fit=true,scroll=true){if(draw)return;if(pinMode&&id!==sel)endPin();sel=id;if(id)selVisit=null;renderList();renderMap();renderEditor();if(fit&&id)fitRec(cur());if(id&&scroll){if(matchMedia('(max-width:800px)').matches)window.scrollTo({top:0,behavior:'smooth'});else $('#editor').scrollIntoView({behavior:'smooth',block:'start'})}}
 function fitRec(r){if(!r)return;const all=[...(r.routes||[]).flatMap(x=>x.pts),...(r.points||[]).map(p=>[p.lat,p.lng])];if(all.length)map.fitBounds(all,{padding:[40,40],maxZoom:16})}
 
 function routeSec(r,type){
@@ -1035,7 +1035,7 @@ $('#cb').onchange=()=>{renderList();renderMap();renderEditor()};
 $('#clearF').onclick=e=>{e.preventDefault();document.querySelectorAll('#filters [data-f]').forEach(i=>i.value='');for(const k in F)delete F[k];renderList();renderMap()};
 $('#list').addEventListener('click',e=>{
  const vm=e.target.closest('[data-vmap]');
- if(vm){if(draw)return;const id=vm.dataset.vmap;if(selVisit===id){selVisit=null}else{selVisit=id;sel=null;VOPEN[id]=true;const g=visits().list.find(x=>x.id===id);if(g){const all=g.recs.flatMap(r=>[...(r.routes||[]).flatMap(x=>x.pts),...(r.points||[]).map(p=>[p.lat,p.lng])]);if(all.length)map.fitBounds(all,{padding:[40,40],maxZoom:16})}}renderList();renderMap();renderEditor();return}
+ if(vm){if(draw)return;const id=vm.dataset.vmap;if(selVisit===id){selVisit=null}else{selVisit=id;sel=null;VOPEN[id]=true;const g=visits().list.find(x=>x.id===id);if(g){const all=g.recs.flatMap(r=>[...(r.routes||[]).flatMap(x=>x.pts),...(r.points||[]).map(p=>[p.lat,p.lng])]);if(all.length)map.fitBounds(all,{padding:[40,40],maxZoom:16})}}renderList();renderMap();renderEditor();if(selVisit&&matchMedia('(max-width:800px)').matches)window.scrollTo({top:0,behavior:'smooth'});return}
  const vg=e.target.closest('.vg');if(vg){const id=vg.dataset.v;VOPEN[id]=!(vg.querySelector('.tw').textContent==='▾');try{localStorage.setItem(KEY+'-vopen',JSON.stringify(VOPEN))}catch(_){}renderList();return}
  const li=e.target.closest('.item');if(li)select(li.dataset.id===sel?null:li.dataset.id)});
 $('#lmode').value=lmode;$('#gapBox').hidden=lmode!=='visit';
