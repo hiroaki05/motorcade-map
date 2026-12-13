@@ -91,7 +91,7 @@ main{position:relative}
 .toast{position:absolute;z-index:1000;right:12px;bottom:24px;background:#15191e;color:#fff;padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .25s;pointer-events:none;max-width:80%}
 .toast.on{opacity:1}
 .spotmk{width:24px;height:24px;border-radius:50%;background:#fff;border:2px solid #0f172a;display:flex;align-items:center;justify-content:center;font-size:13px;box-shadow:0 1px 3px #0006}
-.leaflet-tooltip.rtip{padding:3px 7px;font-size:12px;line-height:1.35;max-width:240px;white-space:normal}.leaflet-tooltip.rtip .t3{color:#475569}
+.leaflet-tooltip.rtip{padding:4px 8px;font-size:12.5px;line-height:1.45;white-space:nowrap;max-width:none;width:max-content}.leaflet-tooltip.rtip .t3{color:#475569}
 [id^=rts]{white-space:pre-line}
 .mapbtns{position:absolute;z-index:999;left:12px;bottom:24px;display:flex;gap:6px}
 .mapbtns button{background:var(--panel);box-shadow:0 2px 8px #0002}
@@ -455,7 +455,7 @@ function renderMap(){
    const bg=L.polyline(rt.pts,{color:hw?'#1f2937':'#fff',weight:dim?5:(hw?12:9),opacity:op}).addTo(lay);
    const ln=L.polyline(rt.pts,{color:c,weight:dim?3:(hw?8:5),opacity:op}).addTo(lay);
    if(hw&&!dim)L.polyline(rt.pts,{color:'#fff',weight:1.5,dashArray:'6 8',opacity:.9,interactive:false}).addTo(lay);
-   const l2=[[r.country,r.role].filter(Boolean).join(' '),r.kind].filter(Boolean).join('・');
+   const l2=[(r.country==='皇室'?[r.role]:[r.country,r.role]).filter(Boolean).join(' '),r.kind].filter(Boolean).join('・');
    const l3=r.depart||r.arrive?[r.depart&&'出発 '+r.depart,r.arrive&&'到着 '+r.arrive].filter(Boolean).join(' ／ '):(r.pass||r.spot?['撮影',r.pass,r.spot].filter(Boolean).join(' '):'');
    const tipOf=n=>[n&&`<b>${esc(n)}</b>`,l2&&esc(l2),l3&&`<span class="t3">${esc(l3)}</span>`].filter(Boolean).join('<br>')||esc(rt.name||'経路');
    const xn=ll=>{const X=rt.xpts;if(!X||!X.length)return '';let b=null,bd=150;for(const x of X){const d=map.distance(ll,[x.a,x.o]);if(d<bd){bd=d;b=x}}return b?b.n:''};
@@ -854,14 +854,14 @@ async function textToVia(text,status){
 }
 /* 地点（特別口など）の登録 */
 let markMode=false,markTmp=null;
-function startMark(){if(draw)return;if(pinMode)endPin();markMode=true;$('#markbar').classList.add('on');$('#mkName').value='';map.getContainer().style.cursor='crosshair'}
-function endMark(){markMode=false;if(markTmp){markTmp.remove();markTmp=null}$('#markbar').classList.remove('on');map.getContainer().style.cursor=''}
+function startMark(){if(draw)return;if(pinMode)endPin();markMode=true;renderMarks();$('#markbar').classList.add('on');$('#mkName').value='';map.getContainer().style.cursor='crosshair'}
+function endMark(){markMode=false;setTimeout(renderMarks);if(markTmp){markTmp.remove();markTmp=null}$('#markbar').classList.remove('on');map.getContainer().style.cursor=''}
 map.on('click',e=>{if(!markMode)return;const ll=[r5(e.latlng.lat),r5(e.latlng.lng)];if(markTmp)markTmp.setLatLng(ll);else markTmp=L.marker(ll,{icon:markIcon('#7c3aed'),draggable:true}).addTo(map);$('#mkName').focus()});
 function markIcon(c){return L.divIcon({className:'',iconSize:[14,14],iconAnchor:[7,7],html:`<div class="mk" style="background:${c}"></div>`})}
 $('#mkSave').onclick=()=>{const n=$('#mkName').value.trim();if(!markTmp)return toast('先に地図をクリックして場所を選んでください');if(!n)return toast('名前を入れてください');const ll=markTmp.getLatLng();
  H.marks=(H.marks||[]).filter(m=>m.name!==n);H.marks.push({name:n,lat:r5(ll.lat),lng:r5(ll.lng),line:$('#mkLine').checked});saveHist();markTmp.remove();markTmp=null;$('#mkName').value='';renderMap();renderEditor();toast(`「${n}」を登録しました`)};
 $('#mkDone').onclick=()=>endMark();
-function renderMarks(){const ml=window.__ml||(window.__ml=L.layerGroup().addTo(map));ml.clearLayers();(H.marks||[]).forEach(m=>{const mk=L.marker([m.lat,m.lng],{icon:markIcon(m.line?'#ea580c':'#7c3aed'),draggable:!draw,zIndexOffset:draw?600:-100}).bindTooltip(`${esc(m.name)}${m.line?'（前後は直線）':''}<br><small>${draw?'タップで経路の点に追加':'ドラッグで移動・右クリック（長押し）で削除'}</small>`,{direction:'top'}).addTo(ml);
+function renderMarks(){const ml=window.__ml||(window.__ml=L.layerGroup().addTo(map));ml.clearLayers();let mm=false;try{mm=markMode}catch(_){}if(!draw&&!mm)return;(H.marks||[]).forEach(m=>{const mk=L.marker([m.lat,m.lng],{icon:markIcon(m.line?'#ea580c':'#7c3aed'),draggable:!draw,zIndexOffset:draw?600:-100}).bindTooltip(`${esc(m.name)}${m.line?'（前後は直線）':''}<br><small>${draw?'タップで経路の点に追加':'ドラッグで移動・右クリック（長押し）で削除'}</small>`,{direction:'top'}).addTo(ml);
  mk.on('click',ev=>{if(!draw)return;L.DomEvent.stop(ev);addVia([m.lat,m.lng],m);toast(`「${m.name}」を経路に追加しました`,1800)});
  mk.on('dragend',ev=>{const ll=ev.target.getLatLng();m.lat=r5(ll.lat);m.lng=r5(ll.lng);saveHist()});
 mk.on('contextmenu',()=>{if(draw)return;H.marks=H.marks.filter(x=>x!==m);saveHist();renderMarks();renderEditor();toast(`「${m.name}」を削除しました`)})})}
